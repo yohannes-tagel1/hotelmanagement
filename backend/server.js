@@ -7,6 +7,8 @@ const { protect } = require("./middleware/authMiddleware");
 const authRoutes = require("./routes/authRoutes");
 const authorizeRoles = require("./middleware/roleMiddleware");
 const requireBusiness = require("./middleware/businessMiddleware");
+const businessRoutes = require("./routes/businessRoutes");
+const staffRoutes = require("./routes/staffRoutes");
 
 const app = express();
 
@@ -24,6 +26,10 @@ app.get("/", (req, res) => {
 
 // Authentication routes
 app.use("/api/auth", authRoutes);
+// Business routes
+app.use("/api/business", businessRoutes);
+// Staff routes
+app.use("/api/staff", staffRoutes);
 
 // Start server
 const PORT = process.env.PORT || 5000;
