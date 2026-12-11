@@ -8,7 +8,13 @@
 const express = require("express");
 const router = express.Router();
 
-const { getAllStaff } = require("../controllers/staffController");
+const {
+    getAllStaff,
+    createStaff,
+    updateStaff,
+    deactivateStaff,
+    activateStaff
+} = require("../controllers/staffController");
 
 const { protect } = require("../middleware/authMiddleware");
 const requireBusiness = require("../middleware/businessMiddleware");
@@ -22,5 +28,39 @@ router.get(
     checkPermission("manage_users"),
     getAllStaff
 );
+
+router.post(
+    "/",
+    protect,
+    requireBusiness,
+    checkPermission("manage_users"),
+    createStaff
+);
+
+router.put(
+    "/:id",
+    protect,
+    requireBusiness,
+    checkPermission("manage_users"),
+    updateStaff
+);
+
+router.patch(
+    "/:id/deactivate",
+    protect,
+    requireBusiness,
+    checkPermission("manage_users"),
+    deactivateStaff
+);
+
+// Activate staff
+router.patch(
+    "/:id/activate",
+    protect,
+    requireBusiness,
+    checkPermission("manage_users"),
+    activateStaff
+);
+
 
 module.exports = router;

@@ -91,6 +91,13 @@ const login = async (req, res) => {
                 message: "Invalid email or password."
             });
         }
+        // Check account status
+if (user.status !== "ACTIVE") {
+    return res.status(403).json({
+        success: false,
+        message: "Your account is inactive or suspended. Please contact your administrator."
+    });
+}
 
         const isMatch = await bcrypt.compare(
             password,

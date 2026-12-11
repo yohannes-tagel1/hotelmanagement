@@ -9,6 +9,15 @@ const authorizeRoles = require("./middleware/roleMiddleware");
 const requireBusiness = require("./middleware/businessMiddleware");
 const businessRoutes = require("./routes/businessRoutes");
 const staffRoutes = require("./routes/staffRoutes");
+const orderRoutes = require("./routes/orderRoutes");
+const paymentRoutes = require("./routes/paymentRoutes");
+const chefRoutes = require("./routes/chefRoutes");
+const waiterRoutes = require("./routes/waiterRoutes");
+const customerRoutes = require("./routes/customerRoutes");
+const deliveryRiderRoutes = require("./routes/deliveryRiderRoutes");
+
+const roomRoutes = require("./routes/roomRoutes");
+
 
 const app = express();
 
@@ -31,6 +40,21 @@ app.use("/api/business", businessRoutes);
 // Staff routes
 app.use("/api/staff", staffRoutes);
 
+app.use("/api/payments", paymentRoutes);
+
+app.use("/api/orders", orderRoutes);
+
+app.use("/api/auth", authRoutes);
+app.use("/api/orders", orderRoutes);
+
+app.use("/api/customer", customerRoutes);
+
+app.use("/api/chef", chefRoutes);
+
+app.use("/api/rider", deliveryRiderRoutes);
+
+app.use("/api/waiter", waiterRoutes);
+app.use("/api/rooms", roomRoutes);
 // Start server
 const PORT = process.env.PORT || 5000;
 
