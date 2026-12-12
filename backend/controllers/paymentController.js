@@ -140,12 +140,11 @@ const recordPayment = async (req, res) => {
 
         // Validate payment method
         const allowedMethods = [
-            "CASH",
             "TELEBIRR",
             "BANK_TRANSFER",
             "CHAPA",
             "OTHER"
-        ];
+           ];
 
         if (!allowedMethods.includes(payment_method)) {
             return res.status(400).json({
@@ -459,6 +458,454 @@ const verifyPayment = async (req, res) => {
         }
     }
 };
+//////
+
+// CUSTOMER: Pay for a hotel room booking
+
+const recordRoomBookingPayment = async (req, res) => {
+    let connection;
+    let transactionStarted = false;
+
+    try {
+        const customerId = req.user.id;
+        const businessId = req.businessId;
+
+        const {
+            booking_id,
+            amount,
+            payment_method,
+            transaction_reference
+        } = req.body;
+
+        const bookingId = Number(booking_id);
+        const paymentAmount = Number(amount);
+
+        if (req.user.role !== "CUSTOMER") {
+            return res.status(403).json({
+                success: false,
+                message: "Only customers can submit room booking payments."
+            });
+        }
+
+        if (!businessId) {
+            return res.status(403).json({
+                success: false,
+                message: "Business information is missing."
+            });
+        }
+
+        if (
+            !Number.isInteger(bookingId) ||
+            bookingId <= 0 ||
+            !Number.isFinite(paymentAmount) ||
+            paymentAmount <= 0
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Valid booking ID and payment amount are required."
+            });
+        }
+
+        const allowedMethods = [
+            "CASH",
+            "TELEBIRR",
+            "BANK_TRANSFER",
+            "CHAPA",
+            "OTHER"
+        ];
+
+        if (!allowedMethods.includes(payment_method)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid payment method."
+            });
+        }
+
+        if (
+            payment_method !== "CASH" &&
+            (typeof transaction_reference !== "string" ||
+             !transaction_reference.trim())
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Transaction reference is required."
+            });
+        }
+
+        connection = await db.getConnection();
+        await connection.beginTransaction();
+        transactionStarted = true;
+
+        const [bookings] = await connection.execute(
+            `SELECT id, total_amount, payment_status, booking_status
+             FROM room_bookings
+             WHERE id = ?
+             AND business_id = ?
+             AND customer_id = ?
+             FOR UPDATE`,
+            [bookingId, businessId, customerId]
+        );
+
+        if (bookings.length === 0) {
+            const error = new Error("Booking not found.");
+            error.statusCode = 404;
+            throw error;
+        }
+
+        const booking = bookings[0];
+
+        if (
+            booking.booking_status === "CANCELLED" ||
+            booking.booking_status === "CHECKED_OUT"
+        ) {
+            const error = new Error(
+                "Payment is not allowed for this booking."
+            );
+            error.statusCode = 400;
+            throw error;
+        }
+
+        if (booking.payment_status === "PAID") {
+            const error = new Error("This booking is already paid.");
+            error.statusCode = 400;
+            throw error;
+        }
+
+        if (
+            booking.payment_status === "PENDING" ||
+            booking.payment_status === "REFUNDED"
+        ) {
+            const error = new Error(
+                "This booking cannot accept another payment at this time."
+            );
+            error.statusCode = 400;
+            throw error;
+        }
+
+        const expectedAmount = Number(booking.total_amount);
+
+        if (
+            Math.round(paymentAmount * 100) !==
+            Math.round(expectedAmount * 100)
+        ) {
+            const error = new Error(
+                "Payment amount must match the booking total."
+            );
+            error.statusCode = 400;
+            throw error;
+        }
+
+        const paymentStatus = "PENDING";
+
+        const [paymentResult] = await connection.execute(
+            `INSERT INTO payments
+             (
+                order_id,
+                booking_id,
+                business_id,
+                amount,
+                payment_method,
+                transaction_reference,
+                payment_status,
+                received_by,
+                paid_at,
+                verified_at
+             )
+             VALUES (NULL, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL)`,
+            [
+                bookingId,
+                businessId,
+                paymentAmount,
+                payment_method,
+                transaction_reference
+                    ? transaction_reference.trim()
+                    : null,
+                paymentStatus
+            ]
+        );
+
+        await connection.execute(
+            `UPDATE room_bookings
+             SET payment_status = 'PENDING'
+             WHERE id = ?
+             AND business_id = ?
+             AND customer_id = ?`,
+            [bookingId, businessId, customerId]
+        );
+
+        await connection.commit();
+        transactionStarted = false;
+
+        return res.status(201).json({
+            success: true,
+            message: "Room booking payment submitted. Waiting for cashier verification.",
+            data: {
+                payment_id: paymentResult.insertId,
+                booking_id: bookingId,
+                amount: paymentAmount,
+                payment_method,
+                payment_status: "PENDING",
+                booking_payment_status: "PENDING"
+            }
+        });
+
+    } catch (error) {
+        if (connection && transactionStarted) {
+            await connection.rollback();
+            transactionStarted = false;
+        }
+
+        console.error("Room booking payment error:", error.message);
+
+        return res.status(error.statusCode || 500).json({
+            success: false,
+            message: error.statusCode
+                ? error.message
+                : "Failed to record room booking payment."
+        });
+
+    } finally {
+        if (connection) {
+            connection.release();
+        }
+    }
+};
+
+
+ // CASHIER: View pending room booking payments
+const getPendingRoomBookingPayments = async (req, res) => {
+    try {
+        const businessId = req.businessId;
+
+        if (!businessId) {
+            return res.status(403).json({
+                success: false,
+                message: "Business information is missing."
+            });
+        }
+
+        const [payments] = await db.execute(
+            `SELECT
+                p.id AS payment_id,
+                p.booking_id,
+                b.booking_reference,
+                u.full_name AS customer_name,
+                r.room_number,
+                b.check_in,
+                b.check_out,
+                p.amount,
+                p.payment_method,
+                p.transaction_reference,
+                p.payment_status,
+                p.created_at
+             FROM payments p
+             JOIN room_bookings b
+                ON b.id = p.booking_id
+                AND b.business_id = p.business_id
+             JOIN users u
+                ON u.id = b.customer_id
+                AND u.business_id = b.business_id
+             JOIN hotel_rooms r
+                ON r.id = b.room_id
+                AND r.business_id = b.business_id
+             WHERE p.business_id = ?
+             AND p.booking_id IS NOT NULL
+             AND p.payment_status = 'PENDING'
+             ORDER BY p.created_at ASC`,
+            [businessId]
+        );
+
+        return res.status(200).json({
+            success: true,
+            count: payments.length,
+            data: payments
+        });
+
+    } catch (error) {
+        console.error(
+            "Get pending room booking payments error:",
+            error.message
+        );
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to retrieve pending room booking payments."
+        });
+    }
+};
+
+
+const verifyRoomBookingPayment = async (req, res) => {
+    let connection;
+    let transactionStarted = false;
+
+    try {
+        const cashierId = req.user.id;
+        const businessId = req.businessId;
+        const paymentId = Number(req.params.id);
+        const { decision } = req.body;
+
+        if (
+            !Number.isInteger(paymentId) ||
+            paymentId <= 0
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Valid payment ID is required."
+            });
+        }
+
+        if (!["APPROVE", "REJECT"].includes(decision)) {
+            return res.status(400).json({
+                success: false,
+                message: "Decision must be APPROVE or REJECT."
+            });
+        }
+
+        if (!["CASHIER", "BUSINESS_ADMIN"].includes(req.user.role)) {
+            return res.status(403).json({
+                success: false,
+                message: "Only cashier or business admin can verify payments."
+            });
+        }
+
+        connection = await db.getConnection();
+        await connection.beginTransaction();
+        transactionStarted = true;
+
+        const [payments] = await connection.execute(
+            `SELECT id, booking_id, payment_status
+             FROM payments
+             WHERE id = ?
+             AND business_id = ?
+             AND booking_id IS NOT NULL
+             FOR UPDATE`,
+            [paymentId, businessId]
+        );
+
+        if (payments.length === 0) {
+            const error = new Error("Room booking payment not found.");
+            error.statusCode = 404;
+            throw error;
+        }
+
+        const payment = payments[0];
+
+        if (payment.payment_status !== "PENDING") {
+            const error = new Error(
+                "This payment has already been processed."
+            );
+            error.statusCode = 400;
+            throw error;
+        }
+
+        const [bookings] = await connection.execute(
+            `SELECT id, payment_status, booking_status
+             FROM room_bookings
+             WHERE id = ?
+             AND business_id = ?
+             FOR UPDATE`,
+            [payment.booking_id, businessId]
+        );
+
+        if (bookings.length === 0) {
+            const error = new Error("Room booking not found.");
+            error.statusCode = 404;
+            throw error;
+        }
+
+        const booking = bookings[0];
+
+        if (
+            booking.booking_status === "CANCELLED" ||
+            booking.booking_status === "CHECKED_OUT"
+        ) {
+            const error = new Error(
+                "This booking cannot receive payment verification."
+            );
+            error.statusCode = 400;
+            throw error;
+        }
+
+        const newPaymentStatus =
+            decision === "APPROVE" ? "VERIFIED" : "REJECTED";
+
+        const newBookingStatus =
+            decision === "APPROVE" ? "PAID" : "UNPAID";
+
+        await connection.execute(
+            `UPDATE payments
+             SET payment_status = ?,
+                 received_by = ?,
+                 verified_at = NOW(),
+                 paid_at = CASE
+                     WHEN ? = 'VERIFIED' THEN NOW()
+                     ELSE NULL
+                 END
+             WHERE id = ?
+             AND business_id = ?`,
+            [
+                newPaymentStatus,
+                cashierId,
+                newPaymentStatus,
+                paymentId,
+                businessId
+            ]
+        );
+
+        await connection.execute(
+            `UPDATE room_bookings
+             SET payment_status = ?
+             WHERE id = ?
+             AND business_id = ?`,
+            [
+                newBookingStatus,
+                payment.booking_id,
+                businessId
+            ]
+        );
+
+        await connection.commit();
+        transactionStarted = false;
+
+        return res.status(200).json({
+            success: true,
+            message: decision === "APPROVE"
+                ? "Payment verified. Booking is now PAID."
+                : "Payment rejected. Booking is now UNPAID.",
+            data: {
+                payment_id: paymentId,
+                booking_id: payment.booking_id,
+                payment_status: newPaymentStatus,
+                booking_payment_status: newBookingStatus
+            }
+        });
+
+    } catch (error) {
+        if (connection && transactionStarted) {
+            await connection.rollback();
+            transactionStarted = false;
+        }
+
+        console.error("Room booking verification error:", error.message);
+
+        return res.status(error.statusCode || 500).json({
+            success: false,
+            message: error.statusCode
+                ? error.message
+                : "Failed to verify room booking payment."
+        });
+
+    } finally {
+        if (connection) {
+            connection.release();
+        }
+    }
+};
+
+
+
+
 
 
 
@@ -468,5 +915,8 @@ module.exports = {
     getUnpaidOrders,
     recordPayment,
     getPendingPayments,
-    verifyPayment
+    verifyPayment,
+    recordRoomBookingPayment,
+    verifyRoomBookingPayment,
+    getPendingRoomBookingPayments
 };
