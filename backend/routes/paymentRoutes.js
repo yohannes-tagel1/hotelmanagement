@@ -6,7 +6,10 @@ const {
     getUnpaidOrders,
     recordPayment,
     getPendingPayments,
-    verifyPayment
+    verifyPayment,
+    recordRoomBookingPayment,
+    verifyRoomBookingPayment,
+    getPendingRoomBookingPayments
 } = require("../controllers/paymentController");
 
 const { protect } = require("../middleware/authMiddleware");
@@ -49,4 +52,28 @@ router.put(
     verifyPayment
 );
 
+// ROOM BOOKING PAYMENTS
+router.post(
+    "/room-bookings/record",
+    protect,
+    requireBusiness,
+    recordRoomBookingPayment
+);
+
+router.put(
+    "/room-bookings/:id/verify",
+    protect,
+    requireBusiness,
+    checkPermission("verify_payments"),
+    verifyRoomBookingPayment
+);
+
+// CASHIER: View pending room booking payments
+router.get(
+    "/room-bookings/pending-payments",
+    protect,
+    requireBusiness,
+    checkPermission("verify_payments"),
+    getPendingRoomBookingPayments
+);
 module.exports = router;
