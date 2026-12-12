@@ -237,6 +237,68 @@ const updateStaff = async (req, res) => {
     }
 };
 
+
+
+// Reset a staff member's password
+const resetStaffPassword = async (req, res) => {
+    try {
+        const staffId = req.params.id;
+        const { new_password } = req.body;
+
+        if (!new_password || new_password.length < 8) {
+            return res.status(400).json({
+                success: false,
+                message: "Password must contain at least 8 characters."
+            });
+        }
+
+        // Check that the staff member belongs to this business
+        const [staff] = await db.query(
+            `SELECT id FROM users
+             WHERE id = ?
+             AND business_id = ?
+             AND role IN (
+                'CASHIER',
+                'WAITER',
+                'CHEF',
+                'DELIVERY_RIDER'
+             )`,
+            [staffId, req.businessId]
+        );
+
+        if (staff.length === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "Staff member not found."
+            });
+        }
+
+        // Hash the new password
+        const passwordHash = await bcrypt.hash(new_password, 12);
+
+        await db.query(
+            `UPDATE users
+             SET password_hash = ?
+             WHERE id = ? AND business_id = ?`,
+            [passwordHash, staffId, req.businessId]
+        );
+
+        return res.status(200).json({
+            success: true,
+            message: "Staff password reset successfully."
+        });
+
+    } catch (error) {
+        console.error("Reset staff password error:", error.message);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to reset staff password."
+        });
+    }
+};
+
+
 // Deactivate a staff member
 const deactivateStaff = async (req, res) => {
     try {
@@ -327,5 +389,6 @@ module.exports = {
     createStaff,
     updateStaff,
     deactivateStaff,
-    activateStaff
+    activateStaff,
+    resetStaffPassword
 };
