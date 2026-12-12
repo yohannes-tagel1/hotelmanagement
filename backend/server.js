@@ -17,6 +17,7 @@ const customerRoutes = require("./routes/customerRoutes");
 const deliveryRiderRoutes = require("./routes/deliveryRiderRoutes");
 
 const roomRoutes = require("./routes/roomRoutes");
+const roomBookingRoutes = require("./routes/roomBookingRoutes");
 
 
 const app = express();
@@ -55,6 +56,8 @@ app.use("/api/rider", deliveryRiderRoutes);
 
 app.use("/api/waiter", waiterRoutes);
 app.use("/api/rooms", roomRoutes);
+
+app.use("/api/room-bookings", roomBookingRoutes);
 // Start server
 const PORT = process.env.PORT || 5000;
 
