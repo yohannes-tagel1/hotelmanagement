@@ -13,9 +13,9 @@ const {
     createStaff,
     updateStaff,
     deactivateStaff,
-    activateStaff
+    activateStaff,
+    resetStaffPassword
 } = require("../controllers/staffController");
-
 const { protect } = require("../middleware/authMiddleware");
 const requireBusiness = require("../middleware/businessMiddleware");
 const checkPermission = require("../middleware/permissionMiddleware");
@@ -60,6 +60,14 @@ router.patch(
     requireBusiness,
     checkPermission("manage_users"),
     activateStaff
+);
+// BUSINESS ADMIN: Reset a staff member's password
+router.patch(
+    "/:id/reset-password",
+    protect,
+    requireBusiness,
+    checkPermission("manage_users"),
+    resetStaffPassword
 );
 
 
