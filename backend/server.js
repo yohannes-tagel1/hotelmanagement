@@ -19,6 +19,14 @@ const deliveryRiderRoutes = require("./routes/deliveryRiderRoutes");
 const roomRoutes = require("./routes/roomRoutes");
 const roomBookingRoutes = require("./routes/roomBookingRoutes");
 
+const inventoryRoutes = require("./routes/inventoryRoutes");
+const supplierRoutes = require("./routes/supplierRoutes");
+const purchaseRoutes = require("./routes/purchaseRoutes");
+const expenseCategoryRoutes = require("./routes/expenseCategoryRoutes");
+const expenseRoutes = require("./routes/expenseRoutes");
+const reportRoutes = require("./routes/reportRoutes");
+const subscriptionRoutes = require("./routes/subscriptionRoutes");
+const startSubscriptionCron = require("./jobs/subscriptionCron");
 
 const app = express();
 
@@ -43,9 +51,7 @@ app.use("/api/staff", staffRoutes);
 
 app.use("/api/payments", paymentRoutes);
 
-app.use("/api/orders", orderRoutes);
 
-app.use("/api/auth", authRoutes);
 app.use("/api/orders", orderRoutes);
 
 app.use("/api/customer", customerRoutes);
@@ -56,8 +62,24 @@ app.use("/api/rider", deliveryRiderRoutes);
 
 app.use("/api/waiter", waiterRoutes);
 app.use("/api/rooms", roomRoutes);
+app.use("/api/suppliers", supplierRoutes);
 
 app.use("/api/room-bookings", roomBookingRoutes);
+
+app.use("/api/inventory", inventoryRoutes);
+app.use("/api/purchases", purchaseRoutes);
+app.use("/api/expense-categories", expenseCategoryRoutes);
+app.use("/api/expenses", expenseRoutes);
+app.use("/api/reports", reportRoutes);
+app.use("/api/subscriptions", subscriptionRoutes);
+
+
+
+
+
+
+
+
 // Start server
 const PORT = process.env.PORT || 5000;
 
@@ -113,4 +135,6 @@ app.get(
 
 app.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
+    // Start automatic subscription expiration checks
+    startSubscriptionCron();
 });
