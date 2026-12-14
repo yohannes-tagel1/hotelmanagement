@@ -5,6 +5,7 @@
 // 4. getAllStaff — retrieves employees from that business.
 
 
+
 const express = require("express");
 const router = express.Router();
 
@@ -16,8 +17,10 @@ const {
     activateStaff,
     resetStaffPassword
 } = require("../controllers/staffController");
+
 const { protect } = require("../middleware/authMiddleware");
 const requireBusiness = require("../middleware/businessMiddleware");
+const checkSubscription = require("../middleware/subscriptionMiddleware");
 const checkPermission = require("../middleware/permissionMiddleware");
 
 // View all staff members
@@ -25,50 +28,59 @@ router.get(
     "/",
     protect,
     requireBusiness,
+    checkSubscription,
     checkPermission("manage_users"),
     getAllStaff
 );
 
+// Create staff member
 router.post(
     "/",
     protect,
     requireBusiness,
+    checkSubscription,
     checkPermission("manage_users"),
     createStaff
 );
 
+// Update staff member
 router.put(
     "/:id",
     protect,
     requireBusiness,
+    checkSubscription,
     checkPermission("manage_users"),
     updateStaff
 );
 
+// Deactivate staff member
 router.patch(
     "/:id/deactivate",
     protect,
     requireBusiness,
+    checkSubscription,
     checkPermission("manage_users"),
     deactivateStaff
 );
 
-// Activate staff
+// Activate staff member
 router.patch(
     "/:id/activate",
     protect,
     requireBusiness,
+    checkSubscription,
     checkPermission("manage_users"),
     activateStaff
 );
-// BUSINESS ADMIN: Reset a staff member's password
+
+// Reset staff password
 router.patch(
     "/:id/reset-password",
     protect,
     requireBusiness,
+    checkSubscription,
     checkPermission("manage_users"),
     resetStaffPassword
 );
-
 
 module.exports = router;

@@ -11,13 +11,20 @@ const {
 
 const { protect } = require("../middleware/authMiddleware");
 const requireBusiness = require("../middleware/businessMiddleware");
+const checkSubscription = require("../middleware/subscriptionMiddleware");
 const checkPermission = require("../middleware/permissionMiddleware");
+
+// All Customer routes require authentication, business access,
+// and an active subscription.
+router.use(
+    protect,
+    requireBusiness,
+    checkSubscription
+);
 
 // CUSTOMER: View all their orders
 router.get(
     "/my-orders",
-    protect,
-    requireBusiness,
     checkPermission("view_orders"),
     getMyOrders
 );
@@ -25,8 +32,6 @@ router.get(
 // CUSTOMER: Track one specific order
 router.get(
     "/my-orders/:id",
-    protect,
-    requireBusiness,
     checkPermission("view_orders"),
     trackMyOrder
 );
@@ -34,8 +39,6 @@ router.get(
 // CUSTOMER: Save delivery address
 router.post(
     "/addresses",
-    protect,
-    requireBusiness,
     checkPermission("submit_orders"),
     addMyAddress
 );
@@ -43,8 +46,6 @@ router.post(
 // CUSTOMER: Create delivery order
 router.post(
     "/orders",
-    protect,
-    requireBusiness,
     checkPermission("submit_orders"),
     createCustomerOrder
 );

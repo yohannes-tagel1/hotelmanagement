@@ -9,13 +9,20 @@ const {
 
 const { protect } = require("../middleware/authMiddleware");
 const requireBusiness = require("../middleware/businessMiddleware");
+const checkSubscription = require("../middleware/subscriptionMiddleware");
 const checkPermission = require("../middleware/permissionMiddleware");
+
+// All Waiter routes require authentication, business access,
+// and an active subscription.
+router.use(
+    protect,
+    requireBusiness,
+    checkSubscription
+);
 
 // WAITER: View ready orders
 router.get(
     "/ready-orders",
-    protect,
-    requireBusiness,
     checkPermission("view_ready_orders"),
     getReadyOrders
 );
@@ -23,8 +30,6 @@ router.get(
 // WAITER: Confirm food handover
 router.put(
     "/orders/:id/confirm-handover",
-    protect,
-    requireBusiness,
     checkPermission("confirm_order_delivery"),
     confirmFoodHandover
 );

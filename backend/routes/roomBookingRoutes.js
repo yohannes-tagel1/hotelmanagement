@@ -14,12 +14,15 @@ const {
 
 const { protect } = require("../middleware/authMiddleware");
 const requireBusiness = require("../middleware/businessMiddleware");
+const checkSubscription = require("../middleware/subscriptionMiddleware");
 const checkPermission = require("../middleware/permissionMiddleware");
+
 // BUSINESS ADMIN: View all room bookings
 router.get(
     "/",
     protect,
     requireBusiness,
+    checkSubscription,
     checkPermission("manage_bookings"),
     getAllBookings
 );
@@ -29,6 +32,7 @@ router.post(
     "/",
     protect,
     requireBusiness,
+    checkSubscription,
     createBooking
 );
 
@@ -37,20 +41,25 @@ router.get(
     "/my-bookings",
     protect,
     requireBusiness,
+    checkSubscription,
     getMyBookings
 );
+
 // CUSTOMER: Cancel their own booking
 router.put(
     "/:id/cancel",
     protect,
     requireBusiness,
+    checkSubscription,
     cancelBooking
 );
+
 // BUSINESS ADMIN: Confirm a room booking
 router.put(
     "/:id/confirm",
     protect,
     requireBusiness,
+    checkSubscription,
     checkPermission("manage_bookings"),
     confirmBooking
 );
@@ -60,6 +69,7 @@ router.put(
     "/:id/check-in",
     protect,
     requireBusiness,
+    checkSubscription,
     checkPermission("manage_bookings"),
     checkInBooking
 );
@@ -69,6 +79,7 @@ router.put(
     "/:id/check-out",
     protect,
     requireBusiness,
+    checkSubscription,
     checkPermission("manage_bookings"),
     checkOutBooking
 );

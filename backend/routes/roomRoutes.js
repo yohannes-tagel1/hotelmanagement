@@ -12,6 +12,7 @@ const {
 
 const { protect } = require("../middleware/authMiddleware");
 const requireBusiness = require("../middleware/businessMiddleware");
+const checkSubscription = require("../middleware/subscriptionMiddleware");
 const checkPermission = require("../middleware/permissionMiddleware");
 
 // View all rooms
@@ -19,46 +20,49 @@ router.get(
     "/",
     protect,
     requireBusiness,
+    checkSubscription,
     checkPermission("manage_bookings"),
     getAllRooms
 );
-
 
 // Create a new room
 router.post(
     "/",
     protect,
     requireBusiness,
+    checkSubscription,
     checkPermission("manage_bookings"),
     createRoom
 );
 
-// BUSINESS ADMIN: Update a hotel room
+// Update a hotel room
 router.put(
     "/:id",
     protect,
     requireBusiness,
+    checkSubscription,
     checkPermission("manage_bookings"),
     updateRoom
 );
 
-
-// BUSINESS ADMIN: Reactivate a hotel room
+// Reactivate a hotel room
 router.put(
     "/:id/reactivate",
     protect,
     requireBusiness,
+    checkSubscription,
     checkPermission("manage_bookings"),
     reactivateRoom
 );
-// BUSINESS ADMIN: Deactivate a hotel room
+
+// Deactivate a hotel room
 router.put(
     "/:id/deactivate",
     protect,
     requireBusiness,
+    checkSubscription,
     checkPermission("manage_bookings"),
     deactivateRoom
 );
-
 
 module.exports = router;
