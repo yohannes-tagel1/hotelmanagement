@@ -14,13 +14,20 @@ const {
 
 const { protect } = require("../middleware/authMiddleware");
 const requireBusiness = require("../middleware/businessMiddleware");
+const checkSubscription = require("../middleware/subscriptionMiddleware");
 const checkPermission = require("../middleware/permissionMiddleware");
+
+// All restaurant and room-booking payment routes
+// require authentication, business access, and an active subscription.
+router.use(
+    protect,
+    requireBusiness,
+    checkSubscription
+);
 
 // CASHIER: View unpaid orders
 router.get(
     "/unpaid-orders",
-    protect,
-    requireBusiness,
     checkPermission("view_orders"),
     getUnpaidOrders
 );
@@ -28,8 +35,6 @@ router.get(
 // CASHIER: Record payment
 router.post(
     "/record",
-    protect,
-    requireBusiness,
     checkPermission("record_payments"),
     recordPayment
 );
@@ -37,8 +42,6 @@ router.post(
 // CASHIER: View pending digital payments
 router.get(
     "/pending-payments",
-    protect,
-    requireBusiness,
     checkPermission("verify_payments"),
     getPendingPayments
 );
@@ -46,8 +49,6 @@ router.get(
 // CASHIER: Approve or reject payment
 router.put(
     "/:id/verify",
-    protect,
-    requireBusiness,
     checkPermission("verify_payments"),
     verifyPayment
 );
@@ -55,15 +56,11 @@ router.put(
 // ROOM BOOKING PAYMENTS
 router.post(
     "/room-bookings/record",
-    protect,
-    requireBusiness,
     recordRoomBookingPayment
 );
 
 router.put(
     "/room-bookings/:id/verify",
-    protect,
-    requireBusiness,
     checkPermission("verify_payments"),
     verifyRoomBookingPayment
 );
@@ -71,9 +68,8 @@ router.put(
 // CASHIER: View pending room booking payments
 router.get(
     "/room-bookings/pending-payments",
-    protect,
-    requireBusiness,
     checkPermission("verify_payments"),
     getPendingRoomBookingPayments
 );
+
 module.exports = router;

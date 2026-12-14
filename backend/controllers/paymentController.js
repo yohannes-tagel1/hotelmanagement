@@ -140,11 +140,12 @@ const recordPayment = async (req, res) => {
 
         // Validate payment method
         const allowedMethods = [
-            "TELEBIRR",
-            "BANK_TRANSFER",
-            "CHAPA",
-            "OTHER"
-           ];
+                "CASH",
+                "TELEBIRR",
+                "BANK_TRANSFER",
+                "CHAPA",
+                "OTHER"
+            ];
 
         if (!allowedMethods.includes(payment_method)) {
             return res.status(400).json({
