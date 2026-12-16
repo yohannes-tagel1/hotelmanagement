@@ -22,3 +22,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+
+# We have now created the three main frontend protection components:
+# 1. ProtectedRoute.jsx — checks login status.
+# 2. RoleRoute.jsx — checks user role.
+# 3. PermissionRoute.jsx — checks user permissions.
