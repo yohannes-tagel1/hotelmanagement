@@ -4,7 +4,8 @@ const router = express.Router();
 
 const {
     getReadyOrders,
-    confirmFoodHandover
+    confirmFoodHandover,
+    confirmTakeawayCollection
 } = require("../controllers/waiterController");
 
 const { protect } = require("../middleware/authMiddleware");
@@ -12,26 +13,27 @@ const requireBusiness = require("../middleware/businessMiddleware");
 const checkSubscription = require("../middleware/subscriptionMiddleware");
 const checkPermission = require("../middleware/permissionMiddleware");
 
-// All Waiter routes require authentication, business access,
-// and an active subscription.
-router.use(
-    protect,
-    requireBusiness,
-    checkSubscription
-);
+router.use(protect, requireBusiness, checkSubscription);
 
-// WAITER: View ready orders
+// View READY dine-in orders
 router.get(
     "/ready-orders",
     checkPermission("view_ready_orders"),
     getReadyOrders
 );
 
-// WAITER: Confirm food handover
+// Confirm DINE_IN handover
 router.put(
     "/orders/:id/confirm-handover",
     checkPermission("confirm_order_delivery"),
     confirmFoodHandover
+);
+
+// Confirm TAKEAWAY customer collection
+router.put(
+    "/orders/:id/confirm-takeaway-collection",
+    checkPermission("confirm_takeaway_collection"),
+    confirmTakeawayCollection
 );
 
 module.exports = router;

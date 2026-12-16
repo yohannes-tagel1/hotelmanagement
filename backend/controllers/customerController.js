@@ -408,10 +408,246 @@ await connection.execute(
 
 
 
+// CUSTOMER: Create a takeaway order with a daily business queue number
+const createTakeawayOrder = async (req, res) => {
+    let connection;
+    let transactionStarted = false;
+
+    try {
+        if (req.user.role !== "CUSTOMER") {
+            return res.status(403).json({
+                success: false,
+                message: "Only customers can create takeaway orders."
+            });
+        }
+
+        const customerId = req.user.id;
+        const businessId = req.businessId;
+        const { items, notes } = req.body;
+
+        if (!Array.isArray(items) || items.length === 0) {
+            return res.status(400).json({
+                success: false,
+                message: "At least one order item is required."
+            });
+        }
+
+        // Get today's date in Ethiopia's timezone.
+        const dateParts = new Intl.DateTimeFormat("en-CA", {
+            timeZone: "Africa/Addis_Ababa",
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit"
+        }).formatToParts(new Date());
+
+        const dateValues = {};
+        for (const part of dateParts) {
+            dateValues[part.type] = part.value;
+        }
+
+        const pickupDate =
+            `${dateValues.year}-${dateValues.month}-${dateValues.day}`;
+
+        connection = await db.getConnection();
+
+        await connection.beginTransaction();
+        transactionStarted = true;
+
+        let subtotalCents = 0;
+        const orderItems = [];
+
+        // Validate products and calculate prices on the server.
+        for (const item of items) {
+            const productId = Number(item.product_id);
+            const quantity = Number(item.quantity);
+
+            if (
+                !Number.isInteger(productId) || productId <= 0 ||
+                !Number.isInteger(quantity) || quantity <= 0
+            ) {
+                const error = new Error(
+                    "Each item needs a valid product ID and quantity."
+                );
+                error.statusCode = 400;
+                throw error;
+            }
+
+            const [products] = await connection.execute(
+                `SELECT id, product_name, price
+                 FROM products
+                 WHERE id = ?
+                 AND business_id = ?
+                 AND status = 'AVAILABLE'`,
+                [productId, businessId]
+            );
+
+            if (products.length === 0) {
+                const error = new Error(
+                    `Product ${productId} is unavailable or not found.`
+                );
+                error.statusCode = 400;
+                throw error;
+            }
+
+            const unitPrice = Number(products[0].price);
+            const itemSubtotal = Number(
+                (unitPrice * quantity).toFixed(2)
+            );
+
+            subtotalCents += Math.round(itemSubtotal * 100);
+
+            orderItems.push({
+                product_id: productId,
+                quantity,
+                unit_price: unitPrice,
+                subtotal: itemSubtotal
+            });
+        }
+
+        const subtotal = subtotalCents / 100;
+        const taxAmount = 0;
+        const totalAmount = subtotal + taxAmount;
+
+        // Create the daily sequence row if it does not exist.
+        // The unique business_id + queue_date index prevents duplicates.
+        await connection.execute(
+            `INSERT INTO takeaway_queue_sequences
+                (business_id, queue_date, last_number)
+             VALUES (?, ?, 0)
+             ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)`,
+            [businessId, pickupDate]
+        );
+
+        // Lock this business's daily sequence during number generation.
+        const [sequences] = await connection.execute(
+            `SELECT id, last_number
+             FROM takeaway_queue_sequences
+             WHERE business_id = ?
+             AND queue_date = ?
+             FOR UPDATE`,
+            [businessId, pickupDate]
+        );
+
+        const queueNumber = Number(sequences[0].last_number) + 1;
+
+        await connection.execute(
+            `UPDATE takeaway_queue_sequences
+             SET last_number = ?
+             WHERE id = ?`,
+            [queueNumber, sequences[0].id]
+        );
+
+        const orderNumber =
+            `ORD-${randomUUID().slice(0, 8).toUpperCase()}`;
+
+        // Create TAKEAWAY order.
+        const [orderResult] = await connection.execute(
+            `INSERT INTO orders
+             (
+                business_id,
+                order_number,
+                customer_id,
+                waiter_id,
+                restaurant_table_id,
+                delivery_address_id,
+                order_type,
+                order_status,
+                payment_status,
+                subtotal,
+                tax_amount,
+                total_amount,
+                notes,
+                pickup_queue_number,
+                pickup_date
+             )
+             VALUES (?, ?, ?, NULL, NULL, NULL, 'TAKEAWAY',
+                     'PENDING', 'UNPAID', ?, ?, ?, ?, ?, ?)`,
+            [
+                businessId,
+                orderNumber,
+                customerId,
+                subtotal,
+                taxAmount,
+                totalAmount,
+                notes || null,
+                queueNumber,
+                pickupDate
+            ]
+        );
+
+        const orderId = orderResult.insertId;
+
+        // Save order items.
+        for (const item of orderItems) {
+            await connection.execute(
+                `INSERT INTO order_items
+                 (
+                    order_id,
+                    business_id,
+                    product_id,
+                    quantity,
+                    unit_price,
+                    subtotal
+                 )
+                 VALUES (?, ?, ?, ?, ?, ?)`,
+                [
+                    orderId,
+                    businessId,
+                    item.product_id,
+                    item.quantity,
+                    item.unit_price,
+                    item.subtotal
+                ]
+            );
+        }
+
+        await connection.commit();
+        transactionStarted = false;
+
+        return res.status(201).json({
+            success: true,
+            message: "Takeaway order created successfully.",
+            data: {
+                order_id: orderId,
+                order_number: orderNumber,
+                order_type: "TAKEAWAY",
+                queue_number: String(queueNumber).padStart(3, "0"),
+                pickup_date: pickupDate,
+                order_status: "PENDING",
+                payment_status: "UNPAID",
+                total_amount: totalAmount,
+                items: orderItems
+            }
+        });
+
+    } catch (error) {
+        if (connection && transactionStarted) {
+            await connection.rollback();
+        }
+
+        console.error("Create takeaway order error:", error.message);
+
+        return res.status(error.statusCode || 500).json({
+            success: false,
+            message: error.statusCode
+                ? error.message
+                : "Failed to create takeaway order."
+        });
+
+    } finally {
+        if (connection) {
+            connection.release();
+        }
+    }
+};
+
+
+
 
 module.exports = {
     getMyOrders,
     trackMyOrder,
     addMyAddress,
-    createCustomerOrder
+    createCustomerOrder,
+    createTakeawayOrder
 };

@@ -6,7 +6,8 @@ const {
     getMyOrders,
     trackMyOrder,
     addMyAddress,
-    createCustomerOrder
+    createCustomerOrder,
+    createTakeawayOrder
 } = require("../controllers/customerController");
 
 const { protect } = require("../middleware/authMiddleware");
@@ -48,6 +49,13 @@ router.post(
     "/orders",
     checkPermission("submit_orders"),
     createCustomerOrder
+);
+
+// CUSTOMER: Create takeaway order
+router.post(
+    "/takeaway-orders",
+    checkPermission("submit_orders"),
+    createTakeawayOrder
 );
 
 module.exports = router;

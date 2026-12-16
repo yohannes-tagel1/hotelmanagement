@@ -22,6 +22,7 @@ const getReadyOrders = async (req, res) => {
                 o.payment_status,
                 o.total_amount,
                 o.restaurant_table_id,
+                o.pickup_queue_number,
                 o.created_at,
                 u.full_name AS waiter_name
              FROM orders o
@@ -30,6 +31,7 @@ const getReadyOrders = async (req, res) => {
              WHERE o.business_id = ?
              AND o.order_status = 'READY'
              AND o.payment_status = 'PAID'
+             AND o.order_type = 'DINE_IN'
              ORDER BY o.created_at ASC`,
             [businessId]
         );
@@ -70,7 +72,7 @@ const getReadyOrders = async (req, res) => {
 };
 
 
-// WAITER: Confirm food handover
+// WAITER: Confirm DINE_IN food handover only
 const confirmFoodHandover = async (req, res) => {
     try {
         const businessId = req.businessId;
@@ -95,6 +97,7 @@ const confirmFoodHandover = async (req, res) => {
              SET order_status = 'COMPLETED'
              WHERE id = ?
              AND business_id = ?
+             AND order_type = 'DINE_IN'
              AND order_status = 'READY'
              AND payment_status = 'PAID'`,
             [orderId, businessId]
@@ -103,13 +106,13 @@ const confirmFoodHandover = async (req, res) => {
         if (result.affectedRows === 0) {
             return res.status(400).json({
                 success: false,
-                message: "Order not found, not paid, or not ready for handover."
+                message: "Dine-in order not found, not paid, or not ready for handover."
             });
         }
 
         return res.status(200).json({
             success: true,
-            message: "Food handover confirmed successfully.",
+            message: "Dine-in food handover confirmed successfully.",
             order_id: Number(orderId),
             order_status: "COMPLETED"
         });
@@ -125,7 +128,68 @@ const confirmFoodHandover = async (req, res) => {
 };
 
 
+// STAFF: Confirm TAKEAWAY customer collection
+const confirmTakeawayCollection = async (req, res) => {
+    try {
+        const businessId = req.businessId;
+        const orderId = req.params.id;
+        const staffId = req.user.id;
+
+        if (!businessId) {
+            return res.status(403).json({
+                success: false,
+                message: "Business information is missing."
+            });
+        }
+
+        if (!orderId || isNaN(Number(orderId))) {
+            return res.status(400).json({
+                success: false,
+                message: "Valid order ID is required."
+            });
+        }
+
+        const [result] = await db.query(
+            `UPDATE orders
+             SET order_status = 'COMPLETED',
+                 collected_at = NOW(),
+                 collected_by = ?
+             WHERE id = ?
+             AND business_id = ?
+             AND order_type = 'TAKEAWAY'
+             AND order_status = 'READY'
+             AND payment_status = 'PAID'
+             AND collected_at IS NULL`,
+            [staffId, orderId, businessId]
+        );
+
+        if (result.affectedRows === 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Takeaway order not found, not paid, not ready, or already collected."
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "Takeaway collection confirmed successfully.",
+            order_id: Number(orderId),
+            order_status: "COMPLETED"
+        });
+
+    } catch (error) {
+        console.error("Confirm takeaway collection error:", error.message);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to confirm takeaway collection."
+        });
+    }
+};
+
+
 module.exports = {
     getReadyOrders,
-    confirmFoodHandover
+    confirmFoodHandover,
+    confirmTakeawayCollection
 };

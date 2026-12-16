@@ -27,6 +27,7 @@ const expenseRoutes = require("./routes/expenseRoutes");
 const reportRoutes = require("./routes/reportRoutes");
 const subscriptionRoutes = require("./routes/subscriptionRoutes");
 const startSubscriptionCron = require("./jobs/subscriptionCron");
+const pickupDisplayRoutes = require("./routes/pickupDisplayRoutes");
 
 const app = express();
 
@@ -72,6 +73,7 @@ app.use("/api/expense-categories", expenseCategoryRoutes);
 app.use("/api/expenses", expenseRoutes);
 app.use("/api/reports", reportRoutes);
 app.use("/api/subscriptions", subscriptionRoutes);
+app.use("/api/public/pickup-display", pickupDisplayRoutes);
 
 
 
